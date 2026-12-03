@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XYZ Events - Event Management System</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ AUTH VIEW ============ -->
+<div id="authView" class="auth-wrap">
+  <div class="auth-card">
+    <div class="logo">XYZ <span>Events</span></div>
+    <p class="tagline">Event Management Platform - conferences, workshops, webinars, hackathons and more.</p>
+
+    <div class="tabs">
+      <button id="tabLogin" class="tab active" onclick="switchAuth('login')">Login</button>
+      <button id="tabRegister" class="tab" onclick="switchAuth('register')">Register</button>
+    </div>
+
+    <form id="loginForm">
+      <label>Email</label>
+      <input type="email" id="loginEmail" required placeholder="you@example.com">
+      <label>Password</label>
+      <input type="password" id="loginPassword" required placeholder="Your password">
+      <button class="btn primary full" type="submit">Login</button>
+      <p class="auth-alt"><a href="#" onclick="showReset(event)">Forgot password?</a></p>
+    </form>
+
+    <form id="registerForm" hidden>
+      <label>Full name</label>
+      <input type="text" id="regName" required placeholder="Your full name">
+      <label>Email</label>
+      <input type="email" id="regEmail" required placeholder="you@example.com">
+      <label>Password</label>
+      <input type="password" id="regPassword" required minlength="6" placeholder="Minimum 6 characters">
+      <button class="btn primary full" type="submit">Create Participant Account</button>
+      <p class="hint">Organiser and Admin accounts are created by the Super Admin.</p>
+    </form>
+
+    <form id="resetForm" hidden>
+      <label>Email</label>
+      <input type="email" id="resetEmail" required placeholder="Account email">
+      <button class="btn full" type="button" onclick="requestReset()">Get Reset Token</button>
+      <div id="resetTokenBox" hidden>
+        <label>Reset token (demo mode - shown here instead of emailed)</label>
+        <textarea id="resetToken" rows="3" readonly></textarea>
+        <label>New password</label>
+        <input type="password" id="resetNewPassword" minlength="6" placeholder="New password">
+        <button class="btn primary full" type="button" onclick="doReset()">Reset Password</button>
+      </div>
+      <p class="auth-alt"><a href="#" onclick="showLogin(event)">Back to login</a></p>
+    </form>
+
+    <div id="authMsg" class="msg"></div>
+
+    <div class="demo-box">
+      <b>Demo accounts</b> (click to fill)
+      <div class="demo-row" onclick="fillLogin('admin@xyzevents.in','Admin@123')">Super Admin - admin@xyzevents.in / Admin@123</div>
+      <div class="demo-row" onclick="fillLogin('organiser@xyzevents.in','Organiser@123')">Organiser - organiser@xyzevents.in / Organiser@123</div>
+      <div class="demo-row" onclick="fillLogin('piyush@demo.in','Demo@123')">Participant - piyush@demo.in / Demo@123</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP VIEW ============ -->
+<div id="appView" class="app-wrap" hidden>
+  <aside class="sidebar">
+    <div class="logo small">XYZ <span>Events</span></div>
+    <div class="user-chip">
+      <div id="userName" class="user-name">-</div>
+      <div id="userRole" class="user-role">-</div>
+    </div>
+    <nav id="nav">
+      <button data-view="dashboard" class="nav-btn active" onclick="showView('dashboard')">Dashboard</button>
+      <button data-view="browse" class="nav-btn" onclick="showView('browse')">Browse Events</button>
+      <button data-view="mybookings" class="nav-btn participant-only" onclick="showView('mybookings')">My Bookings</button>
+      <button data-view="myevents" class="nav-btn staff-only" onclick="showView('myevents')">Manage Events</button>
+      <button data-view="notifications" class="nav-btn" onclick="showView('notifications')">Notifications <span id="unreadBadge" class="badge" hidden>0</span></button>
+      <button data-view="admin" class="nav-btn admin-only" onclick="showView('admin')">User Management</button>
+      <button data-view="profile" class="nav-btn" onclick="showView('profile')">My Profile</button>
+    </nav>
+    <button class="btn danger full" onclick="logout()">Logout</button>
+    <p class="side-note">API docs: <a href="/swagger" target="_blank">/swagger</a></p>
+  </aside>
+
+  <main class="main">
+    <section id="view-dashboard" class="view">
+      <h1>Dashboard</h1>
+      <div id="dashCards" class="cards"></div>
+    </section>
+
+    <section id="view-browse" class="view" hidden>
+      <h1>Browse Events</h1>
+      <div class="filters">
+        <input id="searchBox" type="text" placeholder="Search events..." oninput="loadBrowse()">
+        <select id="categoryFilter" onchange="loadBrowse()">
+          <option value="">All categories</option>
+          <option>Conference</option><option>Training</option><option>Workshop</option>
+          <option>Webinar</option><option>Hackathon</option><option>Cultural</option>
+        </select>
+      </div>
+      <div id="eventGrid" class="grid"></div>
+    </section>
+
+    <section id="view-mybookings" class="view" hidden>
+      <h1>My Bookings</h1>
+      <div id="bookingList" class="list"></div>
+    </section>
+
+    <section id="view-myevents" class="view" hidden>
+      <h1>Manage Events</h1>
+      <button class="btn primary" onclick="openEventModal()">+ Create Event</button>
+      <div id="myEventList" class="list" style="margin-top:14px"></div>
+    </section>
+
+    <section id="view-notifications" class="view" hidden>
+      <h1>Notifications</h1>
+      <button class="btn" onclick="markAllRead()">Mark all as read</button>
+      <div id="notifList" class="list" style="margin-top:14px"></div>
+    </section>
+
+    <section id="view-admin" class="view" hidden>
+      <h1>User Management</h1>
+      <div class="card">
+        <h3>Create staff account</h3>
+        <div class="form-grid">
+          <input id="staffName" placeholder="Full name">
+          <input id="staffEmail" placeholder="Email" type="email">
+          <input id="staffPassword" placeholder="Password (min 6)" type="password">
+          <select id="staffRole"><option>Organiser</option><option>Admin</option><option>Participant</option></select>
+        </div>
+        <button class="btn primary" onclick="createStaff()">Create Account</button>
+        <div id="adminMsg" class="msg"></div>
+      </div>
+      <div id="userList" class="list"></div>
+    </section>
+
+    <section id="view-profile" class="view" hidden>
+      <h1>My Profile</h1>
+      <div class="card narrow">
+        <label>Full name</label>
+        <input id="profileName" type="text">
+        <label>Email</label>
+        <input id="profileEmail" type="email" disabled>
+        <label>Phone</label>
+        <input id="profilePhone" type="text" placeholder="Optional">
+        <label>Role</label>
+        <input id="profileRole" type="text" disabled>
+        <button class="btn primary" onclick="saveProfile()">Save Changes</button>
+        <div id="profileMsg" class="msg"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ EVENT MODAL ============ -->
+<div id="eventModal" class="modal-backdrop" hidden>
+  <div class="modal">
+    <h2 id="eventModalTitle">Create Event</h2>
+    <input type="hidden" id="evId">
+    <label>Title</label><input id="evTitle" type="text">
+    <label>Description</label><textarea id="evDesc" rows="3"></textarea>
+    <label>Category</label>
+    <select id="evCategory">
+      <option>Conference</option><option>Training</option><option>Workshop</option>
+      <option>Webinar</option><option>Hackathon</option><option>Cultural</option>
+    </select>
+    <div class="form-grid">
+      <div><label>Start</label><input id="evStart" type="datetime-local"></div>
+      <div><label>End</label><input id="evEnd" type="datetime-local"></div>
+    </div>
+    <label>Venue</label><input id="evVenue" type="text">
+    <label>Capacity</label><input id="evCapacity" type="number" min="1" value="50">
+    <div class="modal-actions">
+      <button class="btn" onclick="closeEventModal()">Cancel</button>
+      <button class="btn primary" onclick="saveEvent()">Save Event</button>
+    </div>
+    <div id="eventMsg" class="msg"></div>
+  </div>
+</div>
+
+<!-- ============ ATTENDANCE MODAL ============ -->
+<div id="attModal" class="modal-backdrop" hidden>
+  <div class="modal wide">
+    <h2 id="attTitle">Attendance Report</h2>
+    <div id="attBody"></div>
+    <div class="modal-actions">
+      <button class="btn" id="attCsvBtn">Download CSV</button>
+      <button class="btn primary" onclick="document.getElementById('attModal').hidden=true">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

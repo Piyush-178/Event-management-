@@ -1,0 +1,38 @@
+name: CD - Deploy to Azure App Service
+
+# Deploys after a successful CI run on main, or manually from the Actions tab.
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   AZURE_WEBAPP_NAME            - name of your Azure Web App
+#   AZURE_WEBAPP_PUBLISH_PROFILE - publish profile XML downloaded from the Web App
+# See docs/azure-deployment.md for the full step-by-step guide.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [ "CI - Build and Test" ]
+    branches: [ main ]
+    types: [ completed ]
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish
+        run: dotnet publish src/EventManagement.API/EventManagement.API.csproj --configuration Release --output ./publish
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./publish
